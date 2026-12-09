@@ -415,6 +415,7 @@ void dibujarSemicirculo() {
     }
 }// ==================== PANTALLA PRINCIPAL ====================
 
+
 void dibujarPantallaPrincipal() {
 
     // Temperatura en la zona amarilla
@@ -453,11 +454,12 @@ void dibujarPantallaPrincipal() {
     CicloLuz ciclo =
         calcularCicloLuz(minutosActuales);
 
+    // Dibujar arco
     dibujarSemicirculo();
 
     if (ciclo.valido) {
 
-        // Posicion angular: PI a 0
+        // Calcular posicion angular
         float angulo = PI * (1.0 - ciclo.progreso);
 
         const int centroX = 64;
@@ -472,50 +474,26 @@ void dibujarPantallaPrincipal() {
             x, y, 6, SSD1306_BLACK
         );
 
-        // Dibujar solo el icono correspondiente
+        // Dibujar sol o luna
         if (ciclo.encendido) {
 
             dibujarSol(x, y);
-
-            textoCentrado("APAGADO", 37, 1);
         }
 
         else {
 
             dibujarLuna(x, y);
-
-            textoCentrado("ENCENDIDO", 37, 1);
         }
-
-        // Tiempo restante hasta el cambio
-        int horas = ciclo.minutosRestantes / 60;
-        int minutos = ciclo.minutosRestantes % 60;
-
-        char restante[12];
-
-        snprintf(
-            restante,
-            sizeof(restante),
-            "%dh %02dm",
-            horas,
-            minutos
-        );
-
-        textoCentrado(String(restante), 46, 1);
     }
 
-    else {
-
-        textoCentrado("Sin ciclo", 40, 1);
-    }
-
-    // Hora actual debajo del semicirculo
+    // Hora actual debajo del arco
     textoCentrado(
         formatearHora(minutosActuales),
-        56,
+        45,
         1
     );
 }
+
 void actualizarDisplay() {
 
     if (!oledOK) return;
