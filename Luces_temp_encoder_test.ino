@@ -67,10 +67,11 @@ enum OpcionMenu {
     MENU_TEMP_MAX,
     MENU_APAGADO,
     MENU_ENCENDIDO,
+    MENU_HORA_ACTUAL,
     MENU_VOLVER
 };
 
-const int CANT_OPCIONES = 5;
+const int CANT_OPCIONES = 6;
 const int FILAS_VISIBLES = 4;
 
 int opcionActual = 0;
@@ -84,11 +85,16 @@ int horaApagado = 20 * 60;    // 20:00
 
 #define PASO_HORA 15
 
+int horaEdicion = 0;
+int minutoEdicion = 0;
+bool editandoMinutos = false;
+
 const char* opcionesMenu[] = {
     "Temp. min.",
     "Temp. max.",
     "Apagado",
     "Encendido",
+    "Hora actual",
     "Volver"
 };
 // ==================== TEMPERATURA ====================
@@ -222,6 +228,15 @@ String valorOpcion(int opcion) {
         case MENU_ENCENDIDO:
             return formatearHora(horaEncendido);
 
+        case MENU_HORA_ACTUAL: {
+            if (!rtcOK) return "Error";
+            if (modoEdicion && opcionActual == MENU_HORA_ACTUAL) {
+                return formatearHora(horaEdicion * 60 + minutoEdicion);
+            }
+            DateTime ahora = rtc.now();
+            return formatearHora(ahora.hour() * 60 + ahora.minute());
+        }
+
         default:
             return "";
     }
@@ -284,6 +299,11 @@ void dibujarMenu() {
         );
 
         display.print(valor);
+
+        if (seleccionada && modoEdicion && opcion == MENU_HORA_ACTUAL) {
+            int x = 119 - 5 * 6 + (editandoMinutos ? 18 : 0);
+            display.drawFastHLine(x, y + 10, 11, SSD1306_WHITE);
+        }
     }
 
     display.setTextColor(SSD1306_WHITE);
@@ -689,7 +709,8 @@ void leerTemperatura() {
 
 void actualizarHora() {
 
-    if (pantallaActual != TEMPERATURA) return;
+    if (pantallaActual != TEMPERATURA &&
+        !(pantallaActual == CONFIGURACION && dentroMenu && !modoEdicion)) return;
 
     if (millis() - ultimaActualizacionHora >= 1000) {
 
@@ -771,6 +792,14 @@ void cambiarPantalla(int direccion) {
                     (horaEncendido +
                      direccion * PASO_HORA + 1440) % 1440;
 
+                break;
+
+            case MENU_HORA_ACTUAL:
+                if (editandoMinutos) {
+                    minutoEdicion = (minutoEdicion + direccion + 60) % 60;
+                } else {
+                    horaEdicion = (horaEdicion + direccion + 24) % 24;
+                }
                 break;
         }
     }
@@ -876,9 +905,22 @@ void leerPulsador() {
 
             else if (modoEdicion) {
 
-                modoEdicion = false;
-
-                guardarConfiguracion();
+                if (opcionActual == MENU_HORA_ACTUAL) {
+                    if (!editandoMinutos) {
+                        editandoMinutos = true;
+                    } else {
+                        DateTime ahora = rtc.now();
+                        rtc.adjust(DateTime(ahora.year(), ahora.month(), ahora.day(),
+                                            horaEdicion, minutoEdicion, 0));
+                        modoEdicion = false;
+                        editandoMinutos = false;
+                        Serial.print("RTC: hora ajustada a ");
+                        Serial.println(formatearHora(horaEdicion * 60 + minutoEdicion));
+                    }
+                } else {
+                    modoEdicion = false;
+                    guardarConfiguracion();
+                }
             }
 
             else if (opcionActual == MENU_VOLVER) {
@@ -887,6 +929,16 @@ void leerPulsador() {
                 modoEdicion = false;
 
                 pantallaActual = TEMPERATURA;
+            }
+
+            else if (opcionActual == MENU_HORA_ACTUAL) {
+                if (rtcOK) {
+                    DateTime ahora = rtc.now();
+                    horaEdicion = ahora.hour();
+                    minutoEdicion = ahora.minute();
+                    editandoMinutos = false;
+                    modoEdicion = true;
+                }
             }
 
             else {
